@@ -32,6 +32,16 @@ pub struct Classification {
     pub category: String,
 }
 
+/// 领域闭集：`category` 只判领域，不再区分类型（convention/preference 等）。
+const DOMAINS: &[(&str, &str)] = &[
+    ("agent", "智能体自身的记忆、技能、治理、插件与运行机制"),
+    ("infra", "仓库、工作副本、环境、工具链与工程操作"),
+    ("writing", "写作、文档与产出物"),
+    ("product", "产品形态与业务建模"),
+    ("communication", "与用户的交互方式与沟通约定"),
+    ("profile", "人/组织的实体档案事实"),
+];
+
 /// OpenAI 兼容的 LLM 客户端。
 pub struct LlmClient {
     client: reqwest::Client,
@@ -57,10 +67,10 @@ impl LlmClient {
         })
     }
 
-    /// 对一条记忆内容做 DIKW 分类：先判层级，再判类别。
+    /// 对一条记忆内容做 DIKW 分类：先判层级，再判领域。
     pub async fn classify(&self, content: &str) -> Result<Classification> {
         let layer = self.classify_layer(content).await?;
-        let category = self.classify_category(content).await?;
+        let category = self.classify_domain(content).await?;
         Ok(Classification { layer, category })
     }
 
@@ -115,28 +125,32 @@ impl LlmClient {
         Ok(layer)
     }
 
-    /// 第二步：只判类别（领域/主题）。
-    async fn classify_category(&self, content: &str) -> Result<String> {
+    /// 第二步：只判领域（闭集，取 DOMAINS 之一）。
+    async fn classify_domain(&self, content: &str) -> Result<String> {
+        let mut options = String::new();
+        for (key, desc) in DOMAINS {
+            options.push_str(&format!("- {}：{}\n", key, desc));
+        }
         let prompt = format!(
-            r#"判断以下记忆条目属于哪个领域或主题。
+            r#"判断以下记忆条目属于哪个领域。
 
-只能回答一个词或短语，如：agent、infra、tool-quirk、preference、convention、writing、product 等。
-
-只回答类别名，不要解释。
+只能回答一个词，从以下领域中选择：
+{}
+只回答领域名，不要解释。
 
 条目内容：
 {}"#,
-            content
+            options, content
         );
 
         let response = self.chat(&prompt).await?;
-        let category = response.trim().to_lowercase();
+        let domain = response.trim().to_lowercase();
 
-        if category.is_empty() {
-            anyhow::bail!("LLM 返回了空的类别");
+        if !DOMAINS.iter().any(|(k, _)| *k == domain) {
+            anyhow::bail!("LLM 返回了无效的领域: {}", response.trim());
         }
 
-        Ok(category)
+        Ok(domain)
     }
 
     /// 调用 OpenAI 兼容的 chat/completions 接口。

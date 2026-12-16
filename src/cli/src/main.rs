@@ -32,7 +32,7 @@ enum Commands {
         /// 按层级过滤（data/information/knowledge/wisdom）
         #[arg(long)]
         layer: Option<String>,
-        /// 按类别过滤
+        /// 按领域过滤
         #[arg(long)]
         category: Option<String>,
         /// SQLite 数据库路径
@@ -51,8 +51,16 @@ enum Commands {
 async fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Clean { raw_dir, db, dry_run } => clean::run(&raw_dir, &db, dry_run).await,
-        Commands::List { layer, category, db } => db::list(&db, layer.as_deref(), category.as_deref()),
+        Commands::Clean {
+            raw_dir,
+            db,
+            dry_run,
+        } => clean::run(&raw_dir, &db, dry_run).await,
+        Commands::List {
+            layer,
+            category,
+            db,
+        } => db::list(&db, layer.as_deref(), category.as_deref()),
         Commands::Stats { db } => db::stats(&db),
     }
 }

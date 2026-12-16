@@ -104,6 +104,51 @@ pub async fn run(raw_dir: &str, db_path: &str, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
+/// 重新分类库里已有的记忆：按当前口径重判层级与领域，不动 raw、不新增。
+pub async fn reclassify(db_path: &str) -> Result<()> {
+    let conn = db::init(db_path)?;
+    let llm = LlmClient::new()?;
+    let items = db::all_ids_contents(&conn)?;
+    if items.is_empty() {
+        println!("库里没有记忆可重判: {}", db_path);
+        return Ok(());
+    }
+
+    let mut updated = 0;
+    let mut failed: Vec<FailedEntry> = Vec::new();
+
+    for (id, content) in &items {
+        match llm.classify_with_retry(content, 3).await {
+            Ok(c) => {
+                db::update_classification(&conn, id, &c.layer, &c.category)?;
+                updated += 1;
+                println!("  [{}|{}] {}", c.layer, c.category, truncate(content, 50));
+            }
+            Err(e) => {
+                println!("  [失败] {} ({})", truncate(content, 50), e);
+                failed.push(FailedEntry {
+                    content: content.clone(),
+                    source_file: String::new(),
+                    error: e.to_string(),
+                });
+            }
+        }
+    }
+
+    println!(
+        "完成：共 {} 条，重判 {} 条，失败 {} 条",
+        items.len(),
+        updated,
+        failed.len()
+    );
+    if !failed.is_empty() {
+        let path = failed_path(db_path);
+        write_failed(&path, &failed)?;
+        println!("失败条目已写入: {}", path.display());
+    }
+    Ok(())
+}
+
 /// 递归收集目录下的 .md 文件。
 fn walkdir(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();

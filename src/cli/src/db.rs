@@ -68,6 +68,33 @@ pub fn exists(conn: &Connection, content: &str) -> Result<bool> {
     Ok(count > 0)
 }
 
+/// 读出所有记忆的 id 与内容，供重新分类。
+pub fn all_ids_contents(conn: &Connection) -> Result<Vec<(String, String)>> {
+    let mut stmt = conn.prepare("SELECT id, content FROM memories")?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// 更新一条记忆的层级与领域。
+pub fn update_classification(
+    conn: &Connection,
+    id: &str,
+    layer: &str,
+    category: &str,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE memories SET layer = ?1, category = ?2 WHERE id = ?3",
+        params![layer, category, id],
+    )?;
+    Ok(())
+}
+
 /// 列出记忆，可按层级与类别过滤。
 pub fn list(db_path: &str, layer: Option<&str>, category: Option<&str>) -> Result<()> {
     let conn = Connection::open(db_path)?;

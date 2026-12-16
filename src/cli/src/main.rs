@@ -45,6 +45,12 @@ enum Commands {
         #[arg(long, default_value = "data/cleaned/memories.db")]
         db: String,
     },
+    /// 重新分类已有记忆（层级与领域），不重扫 raw
+    Reclassify {
+        /// SQLite 数据库路径
+        #[arg(long, default_value = "data/cleaned/memories.db")]
+        db: String,
+    },
 }
 
 #[tokio::main]
@@ -62,5 +68,6 @@ async fn main() -> Result<()> {
             db,
         } => db::list(&db, layer.as_deref(), category.as_deref()),
         Commands::Stats { db } => db::stats(&db),
+        Commands::Reclassify { db } => clean::reclassify(&db).await,
     }
 }

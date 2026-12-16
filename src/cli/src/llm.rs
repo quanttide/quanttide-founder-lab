@@ -51,13 +51,15 @@ pub struct LlmClient {
 }
 
 impl LlmClient {
-    /// 从环境变量读取配置：OPENAI_API_KEY（必填）、OPENAI_BASE_URL、OPENAI_MODEL。
+    /// 按仓库凭据链取配置：
+    /// key: LLM_API_KEY → ~/.pi/agent/auth.json 的 deepseek.key → DEEPSEEK_API_KEY
+    /// model: LLM_MODEL（缺省 deepseek-chat）
+    /// base_url: LLM_BASE_URL（缺省 https://api.deepseek.com）
     pub fn new() -> Result<Self> {
-        let base_url = std::env::var("OPENAI_BASE_URL")
-            .unwrap_or_else(|_| "https://api.openai.com/v1".to_string());
-        let api_key = std::env::var("OPENAI_API_KEY")
-            .map_err(|_| anyhow::anyhow!("请设置 OPENAI_API_KEY 环境变量"))?;
-        let model = std::env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".to_string());
+        let api_key = load_api_key()?;
+        let base_url = std::env::var("LLM_BASE_URL")
+            .unwrap_or_else(|_| "https://api.deepseek.com".to_string());
+        let model = std::env::var("LLM_MODEL").unwrap_or_else(|_| "deepseek-chat".to_string());
 
         Ok(Self {
             client: reqwest::Client::new(),
@@ -185,4 +187,38 @@ impl LlmClient {
 
         Ok(content)
     }
+}
+
+/// 凭据链：LLM_API_KEY → ~/.pi/agent/auth.json 的 deepseek.key → DEEPSEEK_API_KEY。
+fn load_api_key() -> Result<String> {
+    if let Ok(k) = std::env::var("LLM_API_KEY") {
+        if !k.trim().is_empty() {
+            return Ok(k);
+        }
+    }
+    if let Some(k) = key_from_auth_json() {
+        return Ok(k);
+    }
+    if let Ok(k) = std::env::var("DEEPSEEK_API_KEY") {
+        if !k.trim().is_empty() {
+            return Ok(k);
+        }
+    }
+    anyhow::bail!(
+        "未找到 LLM 凭据：请设置 LLM_API_KEY，或写入 ~/.pi/agent/auth.json 的 deepseek.key，或设置 DEEPSEEK_API_KEY"
+    )
+}
+
+/// 从 ~/.pi/agent/auth.json 读 deepseek.key。
+fn key_from_auth_json() -> Option<String> {
+    let home = std::env::var("HOME").ok()?;
+    let path = std::path::Path::new(&home).join(".pi/agent/auth.json");
+    let content = std::fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&content).ok()?;
+    value
+        .get("deepseek")?
+        .get("key")?
+        .as_str()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }

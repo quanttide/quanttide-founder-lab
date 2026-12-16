@@ -15,7 +15,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// 清洗原始记忆文件，经 LLM 分类后存入 SQLite
+    /// 清洗原始记忆文件，依次提炼 DIKW 层级后存入 SQLite
     Clean {
         /// 原始数据目录
         #[arg(long, default_value = "data/raw")]

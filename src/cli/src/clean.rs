@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::db::{self, Memory};
 use crate::llm::LlmClient;
 
-/// 清洗入口：遍历 raw 目录下的 .md 文件，按 § 切条，经 LLM 分类后存入 SQLite。
+/// 清洗入口：遍历 raw 目录下的 .md 文件，按 § 切条，依次提炼 DIKW 后存入 SQLite。
 pub async fn run(raw_dir: &str, db_path: &str, dry_run: bool) -> Result<()> {
     let raw_path = Path::new(raw_dir);
     if !raw_path.exists() {
@@ -44,25 +44,20 @@ pub async fn run(raw_dir: &str, db_path: &str, dry_run: bool) -> Result<()> {
         for entry_content in entries {
             total += 1;
 
-            if db::exists(&conn, entry_content)? {
-                skipped += 1;
-                continue;
-            }
-
             if dry_run {
                 println!("  [dry-run] {}", truncate(entry_content, 60));
                 continue;
             }
 
-            let classification = match llm
+            let distillation = match llm
                 .as_ref()
                 .unwrap()
-                .classify_with_retry(entry_content, 3)
+                .distill_with_retry(entry_content, 3)
                 .await
             {
-                Ok(c) => c,
+                Ok(d) => d,
                 Err(e) => {
-                    println!("  [失败] {} ({})", truncate(entry_content, 50), e);
+                    println!("  [提炼失败] {} ({})", truncate(entry_content, 50), e);
                     failed.push(FailedEntry {
                         content: entry_content.to_string(),
                         source_file: file.display().to_string(),
@@ -72,24 +67,60 @@ pub async fn run(raw_dir: &str, db_path: &str, dry_run: bool) -> Result<()> {
                 }
             };
 
-            let memory = Memory {
-                id: Uuid::new_v4().to_string(),
-                content: entry_content.to_string(),
-                layer: classification.layer,
-                category: classification.category,
-                source_file: file.display().to_string(),
-                created_at: chrono::Utc::now().to_rfc3339(),
-            };
+            for (layer, items) in distillation.layers() {
+                for item in items {
+                    let item = item.trim();
+                    if item.is_empty() {
+                        continue;
+                    }
+                    if db::exists(&conn, item)? {
+                        skipped += 1;
+                        continue;
+                    }
 
-            db::insert(&conn, &memory)?;
-            processed += 1;
+                    let category = match llm
+                        .as_ref()
+                        .unwrap()
+                        .classify_domain_with_retry(item, 3)
+                        .await
+                    {
+                        Ok(d) => d,
+                        Err(e) => {
+                            println!("  [领域失败] {} ({})", truncate(item, 50), e);
+                            failed.push(FailedEntry {
+                                content: item.to_string(),
+                                source_file: file.display().to_string(),
+                                error: e.to_string(),
+                            });
+                            continue;
+                        }
+                    };
 
-            println!("  [{}] {}", memory.layer, truncate(&memory.content, 50));
+                    let memory = Memory {
+                        id: Uuid::new_v4().to_string(),
+                        content: item.to_string(),
+                        layer: layer.to_string(),
+                        category,
+                        source_file: file.display().to_string(),
+                        created_at: chrono::Utc::now().to_rfc3339(),
+                    };
+
+                    db::insert(&conn, &memory)?;
+                    processed += 1;
+
+                    println!(
+                        "  [{}|{}] {}",
+                        memory.layer,
+                        memory.category,
+                        truncate(&memory.content, 50)
+                    );
+                }
+            }
         }
     }
 
     println!(
-        "完成：共 {} 条，新处理 {} 条，跳过 {} 条（已存在），失败 {} 条",
+        "完成：原始 {} 条，新入库 {} 条，跳过 {} 条（已存在），失败 {} 条",
         total,
         processed,
         skipped,

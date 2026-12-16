@@ -25,11 +25,29 @@ struct ChatResponse {
     choices: Vec<ChatChoice>,
 }
 
-/// LLM 返回的分类结果。
-#[derive(Debug, Deserialize)]
-pub struct Classification {
-    pub layer: String,
-    pub category: String,
+/// 一条原始记忆经依次提炼后的四层产物。
+#[derive(Debug, Deserialize, Default)]
+pub struct Distillation {
+    #[serde(default)]
+    pub data: Vec<String>,
+    #[serde(default)]
+    pub information: Vec<String>,
+    #[serde(default)]
+    pub knowledge: Vec<String>,
+    #[serde(default)]
+    pub wisdom: Vec<String>,
+}
+
+impl Distillation {
+    /// 按层级顺序返回四层产物。
+    pub fn layers(&self) -> [(&'static str, &[String]); 4] {
+        [
+            ("data", &self.data),
+            ("information", &self.information),
+            ("knowledge", &self.knowledge),
+            ("wisdom", &self.wisdom),
+        ]
+    }
 }
 
 /// 领域闭集：`category` 只判领域，不再区分类型（convention/preference 等）。
@@ -69,23 +87,16 @@ impl LlmClient {
         })
     }
 
-    /// 对一条记忆内容做 DIKW 分类：先判层级，再判领域。
-    pub async fn classify(&self, content: &str) -> Result<Classification> {
-        let layer = self.classify_layer(content).await?;
-        let category = self.classify_domain(content).await?;
-        Ok(Classification { layer, category })
-    }
-
-    /// 带重试的分类：瞬时错误（网络抖动/超时）重试，仍失败则返回最后一次错误。
-    pub async fn classify_with_retry(
+    /// 带重试的领域判定：只判领域，不动层级。
+    pub async fn classify_domain_with_retry(
         &self,
         content: &str,
         max_attempts: u32,
-    ) -> Result<Classification> {
+    ) -> Result<String> {
         let mut last_err = None;
         for attempt in 1..=max_attempts {
-            match self.classify(content).await {
-                Ok(c) => return Ok(c),
+            match self.classify_domain(content).await {
+                Ok(d) => return Ok(d),
                 Err(e) => {
                     last_err = Some(e);
                     if attempt < max_attempts {
@@ -98,15 +109,47 @@ impl LlmClient {
         Err(last_err.unwrap())
     }
 
-    /// 带重试的领域判定：只判领域，不动层级。
-    pub async fn classify_domain_with_retry(
+    /// 依次提炼 DIKW：一条原始记忆先抽 data，再由 data 组织 information，
+    /// 再由 information 提炼 knowledge，最后由 knowledge 提炼 wisdom。
+    pub async fn distill(&self, content: &str) -> Result<Distillation> {
+        let prompt = format!(
+            r#"把下面这段原始记忆依次提炼为 DIKW 四个层级。
+
+必须按顺序逐层提炼，每一层只写该层的内容：
+1. data：从原文中抽取出尚未建立语义关系的原始记录或独立字段值（如姓名、标识、数值）。没有就给空数组。
+2. information：把 data 组织成有语境的事实，回答「是什么」「在哪里」「当前是什么状态」。没有就给空数组。
+3. knowledge：从 information 提炼规律、关系、机制或可复用的方法，回答「为什么」「怎么运作」「怎么做」。没有就给空数组。
+4. wisdom：从 knowledge 提炼结合目标、约束、价值、风险或情境的判断、取舍和行动原则，回答「该不该做」「什么时候做」「应该如何选择」。没有就给空数组。
+
+规则：
+- 每条写成独立、自包含的中文陈述句；不要把两层内容混进同一条。
+- 只有实际承载该层认知时才产出条目，不要硬凑。
+- data 不等于所有具体事实；已经建立语义关系的事实（如身份、位置、状态）属于 information。
+- 用户明确指定的偏好、约定、路径、配置和操作流程不因权威性自动归入 wisdom；只记录选择结果的属于 knowledge，记录判断依据与取舍原则的属于 wisdom。
+- 只输出 JSON，不要解释。格式：
+{{"data":[],"information":[],"knowledge":[],"wisdom":[]}}
+
+原始记忆：
+{}"#,
+            content
+        );
+
+        let response = self.chat(&prompt).await?;
+        let json = strip_code_fence(&response);
+        let distillation: Distillation = serde_json::from_str(&json)
+            .map_err(|e| anyhow::anyhow!("LLM 返回的提炼结果不是合法 JSON: {} ({})", json, e))?;
+        Ok(distillation)
+    }
+
+    /// 带重试的依次提炼。
+    pub async fn distill_with_retry(
         &self,
         content: &str,
         max_attempts: u32,
-    ) -> Result<String> {
+    ) -> Result<Distillation> {
         let mut last_err = None;
         for attempt in 1..=max_attempts {
-            match self.classify_domain(content).await {
+            match self.distill(content).await {
                 Ok(d) => return Ok(d),
                 Err(e) => {
                     last_err = Some(e);
@@ -296,4 +339,17 @@ fn key_from_auth_json() -> Option<String> {
         .as_str()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+}
+
+/// 去掉 LLM 输出里可能包裹 JSON 的 ``` 代码围栏。
+fn strip_code_fence(s: &str) -> String {
+    let t = s.trim();
+    if let Some(rest) = t.strip_prefix("```json").or_else(|| t.strip_prefix("```")) {
+        let rest = rest.trim_start_matches('\n');
+        if let Some(end) = rest.rfind("```") {
+            return rest[..end].trim().to_string();
+        }
+        return rest.trim().to_string();
+    }
+    t.to_string()
 }

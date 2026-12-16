@@ -1,0 +1,16 @@
+[package]
+name = "qtfounder-lab-cli"
+version = "0.1.0"
+edition = "2021"
+description = "记忆数据清洗工具：按 DIKW 模型分类并存入 SQLite"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+reqwest = { version = "0.12", features = ["json"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+uuid = { version = "1", features = ["v4"] }

@@ -45,8 +45,11 @@ enum Commands {
         #[arg(long, default_value = "data/cleaned/memories.db")]
         db: String,
     },
-    /// 重新分类已有记忆的领域，不重扫 raw、不动层级
+    /// 重新分类已有记忆：默认只重判领域，加 --layer 只重判层级；不重扫 raw
     Reclassify {
+        /// 只重判层级（默认重判领域）
+        #[arg(long)]
+        layer: bool,
         /// SQLite 数据库路径
         #[arg(long, default_value = "data/cleaned/memories.db")]
         db: String,
@@ -68,6 +71,6 @@ async fn main() -> Result<()> {
             db,
         } => db::list(&db, layer.as_deref(), category.as_deref()),
         Commands::Stats { db } => db::stats(&db),
-        Commands::Reclassify { db } => clean::reclassify(&db).await,
+        Commands::Reclassify { layer, db } => clean::reclassify(&db, layer).await,
     }
 }

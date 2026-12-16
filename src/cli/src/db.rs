@@ -90,6 +90,15 @@ pub fn update_category(conn: &Connection, id: &str, category: &str) -> Result<()
     Ok(())
 }
 
+/// 更新一条记忆的层级（layer）。
+pub fn update_layer(conn: &Connection, id: &str, layer: &str) -> Result<()> {
+    conn.execute(
+        "UPDATE memories SET layer = ?1 WHERE id = ?2",
+        params![layer, id],
+    )?;
+    Ok(())
+}
+
 /// 列出记忆，可按层级与类别过滤。
 pub fn list(db_path: &str, layer: Option<&str>, category: Option<&str>) -> Result<()> {
     let conn = Connection::open(db_path)?;

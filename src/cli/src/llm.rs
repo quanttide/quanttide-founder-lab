@@ -120,6 +120,28 @@ impl LlmClient {
         Err(last_err.unwrap())
     }
 
+    /// 带重试的层级判定：只判层级，不动领域。
+    pub async fn classify_layer_with_retry(
+        &self,
+        content: &str,
+        max_attempts: u32,
+    ) -> Result<String> {
+        let mut last_err = None;
+        for attempt in 1..=max_attempts {
+            match self.classify_layer(content).await {
+                Ok(l) => return Ok(l),
+                Err(e) => {
+                    last_err = Some(e);
+                    if attempt < max_attempts {
+                        tokio::time::sleep(std::time::Duration::from_millis(500 * attempt as u64))
+                            .await;
+                    }
+                }
+            }
+        }
+        Err(last_err.unwrap())
+    }
+
     /// 第一步：只判 DIKW 层级。
     async fn classify_layer(&self, content: &str) -> Result<String> {
         let prompt = format!(
@@ -127,11 +149,20 @@ impl LlmClient {
 
 只能回答一个词，从以下四个值中选：
 - data：未经解释的原始事实或观察结果（记录到了什么？）
-- information：经过组织、关联或处理，能回答具体问题的数据（发生了什么？）
-- knowledge：不绑定具体目标也成立的规律、关系、机制或可复用的方法（为什么会这样？）
-- wisdom：绑定具体目标、价值与情境，需要在其中做取舍的行动判断（此刻应该怎么做？）
+- information：经过组织、获得语境的事实，能回答具体问题（发生了什么？）
+- knowledge：可解释、可复用的规律、关系、机制和方法，回答「怎么」「为什么有效」。
+- wisdom：结合目标、约束、价值与情境作出判断，回答「为什么」「该不该」「应该怎么做」。
 
-边界：「可复用的方法 / 规则 / 机制」归 knowledge；只有当条目明确是在某个目标或价值下做取舍、判断该采取什么行动时，才归 wisdom。拿不准时归 knowledge。
+knowledge 与 wisdom 的边界：
+- knowledge：可复用的规律、关系、机制、方法和操作规则，回答「怎么做」或「为什么有效」。即使采用祈使句、规范句或约定句，只要主要描述的是可复用的方法，就归入 knowledge。
+- wisdom：结合目标、约束、价值、风险或具体情境作出的判断、取舍和行动原则，回答「该不该做」「什么时候做」「应该如何选择」。包括对用户意图、授权边界、自主程度、风险和沟通方式的情境化判断。
+
+判断优先级：
+1. 如果内容的核心是情境化判断、行动取舍或行为决策，归 wisdom。
+2. 如果内容的核心是可复用的方法、规律或操作机制，归 knowledge。
+3. 不得仅因为内容采用祈使句、规则句或规范句，就将其归入 knowledge。
+4. 不得仅因为内容包含「应该」「必须」等措辞，就将其归入 wisdom。
+5. 判断依据是内容实际表达的认知性质，而不是句式或表面形式。
 
 只回答一个词，不要解释。
 

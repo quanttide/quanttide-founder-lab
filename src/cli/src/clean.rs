@@ -104,8 +104,8 @@ pub async fn run(raw_dir: &str, db_path: &str, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-/// 重新分类库里已有记忆的领域：只重判领域，不动层级、不动 raw、不新增。
-pub async fn reclassify(db_path: &str) -> Result<()> {
+/// 重新分类库里已有的记忆：默认只重判领域；`with_layer` 时只重判层级。不动 raw、不新增。
+pub async fn reclassify(db_path: &str, with_layer: bool) -> Result<()> {
     let conn = db::init(db_path)?;
     let llm = LlmClient::new()?;
     let items = db::all_ids_contents(&conn)?;
@@ -118,19 +118,37 @@ pub async fn reclassify(db_path: &str) -> Result<()> {
     let mut failed: Vec<FailedEntry> = Vec::new();
 
     for (id, content) in &items {
-        match llm.classify_domain_with_retry(content, 3).await {
-            Ok(domain) => {
-                db::update_category(&conn, id, &domain)?;
-                updated += 1;
-                println!("  [{}] {}", domain, truncate(content, 50));
+        if with_layer {
+            match llm.classify_layer_with_retry(content, 3).await {
+                Ok(layer) => {
+                    db::update_layer(&conn, id, &layer)?;
+                    updated += 1;
+                    println!("  [{}] {}", layer, truncate(content, 50));
+                }
+                Err(e) => {
+                    println!("  [失败] {} ({})", truncate(content, 50), e);
+                    failed.push(FailedEntry {
+                        content: content.clone(),
+                        source_file: String::new(),
+                        error: e.to_string(),
+                    });
+                }
             }
-            Err(e) => {
-                println!("  [失败] {} ({})", truncate(content, 50), e);
-                failed.push(FailedEntry {
-                    content: content.clone(),
-                    source_file: String::new(),
-                    error: e.to_string(),
-                });
+        } else {
+            match llm.classify_domain_with_retry(content, 3).await {
+                Ok(domain) => {
+                    db::update_category(&conn, id, &domain)?;
+                    updated += 1;
+                    println!("  [{}] {}", domain, truncate(content, 50));
+                }
+                Err(e) => {
+                    println!("  [失败] {} ({})", truncate(content, 50), e);
+                    failed.push(FailedEntry {
+                        content: content.clone(),
+                        source_file: String::new(),
+                        error: e.to_string(),
+                    });
+                }
             }
         }
     }

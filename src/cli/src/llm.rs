@@ -98,6 +98,28 @@ impl LlmClient {
         Err(last_err.unwrap())
     }
 
+    /// 带重试的领域判定：只判领域，不动层级。
+    pub async fn classify_domain_with_retry(
+        &self,
+        content: &str,
+        max_attempts: u32,
+    ) -> Result<String> {
+        let mut last_err = None;
+        for attempt in 1..=max_attempts {
+            match self.classify_domain(content).await {
+                Ok(d) => return Ok(d),
+                Err(e) => {
+                    last_err = Some(e);
+                    if attempt < max_attempts {
+                        tokio::time::sleep(std::time::Duration::from_millis(500 * attempt as u64))
+                            .await;
+                    }
+                }
+            }
+        }
+        Err(last_err.unwrap())
+    }
+
     /// 第一步：只判 DIKW 层级。
     async fn classify_layer(&self, content: &str) -> Result<String> {
         let prompt = format!(
@@ -106,8 +128,10 @@ impl LlmClient {
 只能回答一个词，从以下四个值中选：
 - data：未经解释的原始事实或观察结果（记录到了什么？）
 - information：经过组织、关联或处理，能回答具体问题的数据（发生了什么？）
-- knowledge：从信息中归纳出的规律、关系、机制或可复用的方法（为什么会这样？）
-- wisdom：结合目标、价值与情境，判断应该采取什么行动（应该怎么做？）
+- knowledge：不绑定具体目标也成立的规律、关系、机制或可复用的方法（为什么会这样？）
+- wisdom：绑定具体目标、价值与情境，需要在其中做取舍的行动判断（此刻应该怎么做？）
+
+边界：「可复用的方法 / 规则 / 机制」归 knowledge；只有当条目明确是在某个目标或价值下做取舍、判断该采取什么行动时，才归 wisdom。拿不准时归 knowledge。
 
 只回答一个词，不要解释。
 

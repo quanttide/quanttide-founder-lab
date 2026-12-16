@@ -104,7 +104,7 @@ pub async fn run(raw_dir: &str, db_path: &str, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-/// 重新分类库里已有的记忆：按当前口径重判层级与领域，不动 raw、不新增。
+/// 重新分类库里已有记忆的领域：只重判领域，不动层级、不动 raw、不新增。
 pub async fn reclassify(db_path: &str) -> Result<()> {
     let conn = db::init(db_path)?;
     let llm = LlmClient::new()?;
@@ -118,11 +118,11 @@ pub async fn reclassify(db_path: &str) -> Result<()> {
     let mut failed: Vec<FailedEntry> = Vec::new();
 
     for (id, content) in &items {
-        match llm.classify_with_retry(content, 3).await {
-            Ok(c) => {
-                db::update_classification(&conn, id, &c.layer, &c.category)?;
+        match llm.classify_domain_with_retry(content, 3).await {
+            Ok(domain) => {
+                db::update_category(&conn, id, &domain)?;
                 updated += 1;
-                println!("  [{}|{}] {}", c.layer, c.category, truncate(content, 50));
+                println!("  [{}] {}", domain, truncate(content, 50));
             }
             Err(e) => {
                 println!("  [失败] {} ({})", truncate(content, 50), e);

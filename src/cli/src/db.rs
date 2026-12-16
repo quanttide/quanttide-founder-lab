@@ -81,16 +81,11 @@ pub fn all_ids_contents(conn: &Connection) -> Result<Vec<(String, String)>> {
     Ok(out)
 }
 
-/// 更新一条记忆的层级与领域。
-pub fn update_classification(
-    conn: &Connection,
-    id: &str,
-    layer: &str,
-    category: &str,
-) -> Result<()> {
+/// 更新一条记忆的领域（category）。
+pub fn update_category(conn: &Connection, id: &str, category: &str) -> Result<()> {
     conn.execute(
-        "UPDATE memories SET layer = ?1, category = ?2 WHERE id = ?3",
-        params![layer, category, id],
+        "UPDATE memories SET category = ?1 WHERE id = ?2",
+        params![category, id],
     )?;
     Ok(())
 }

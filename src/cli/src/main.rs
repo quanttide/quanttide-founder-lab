@@ -45,7 +45,7 @@ enum Commands {
         #[arg(long, default_value = "data/cleaned/memories.db")]
         db: String,
     },
-    /// 重新分类已有记忆（层级与领域），不重扫 raw
+    /// 重新分类已有记忆的领域，不重扫 raw、不动层级
     Reclassify {
         /// SQLite 数据库路径
         #[arg(long, default_value = "data/cleaned/memories.db")]

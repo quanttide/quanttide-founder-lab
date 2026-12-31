@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>家庭记忆 · 收纳卡片重做</title>
+<style>
+  :root{
+    --green:#2E7D5B; --green-light:#E8F3EE;
+    --orange:#D9822B; --orange-light:#FDF0E3;
+    --blue:#2B6CB0; --blue-light:#EBF4FF;
+    --purple:#6B46C1; --purple-light:#F0EAFB;
+    --text:#1A202C; --muted:#718096; --line:#E2E8F0; --bg:#F5F6F8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:#DDE3EA; display:flex; justify-content:center; align-items:center;
+    min-height:100vh; color:var(--text);
+  }
+  .phone{
+    width:390px; height:800px; max-height:92vh; background:var(--bg);
+    border-radius:44px; box-shadow:0 24px 60px rgba(0,0,0,.28);
+    overflow:hidden; display:flex; flex-direction:column; position:relative;
+  }
+  .statusbar{
+    height:44px; display:flex; justify-content:space-between; align-items:center;
+    padding:0 26px; font-size:14px; font-weight:600; flex-shrink:0;
+  }
+  .sb-dots{display:flex; gap:3px; align-items:flex-end;}
+  .sb-dots i{width:4px; border-radius:1px; background:var(--text); display:block;}
+  .sb-dots i:nth-child(1){height:6px;}
+  .sb-dots i:nth-child(2){height:9px;}
+  .sb-dots i:nth-child(3){height:12px;}
+
+  #app{flex:1; min-height:0; display:flex; flex-direction:column;}
+  .page{flex:1; display:flex; flex-direction:column; min-height:0;}
+
+  .header{
+    padding:6px 20px 12px; display:flex; justify-content:space-between;
+    align-items:flex-start; flex-shrink:0;
+  }
+  .title{font-size:24px; font-weight:700; letter-spacing:-.5px;}
+  .subtitle{font-size:14px; color:var(--muted); margin-top:4px;}
+  .add-btn{
+    width:40px; height:40px; border-radius:50%; background:var(--blue);
+    color:#fff; border:none; font-size:24px; line-height:1; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 4px 12px rgba(43,108,176,.25); flex-shrink:0;
+  }
+  .add-btn.green{background:var(--green); box-shadow:0 4px 12px rgba(46,125,91,.25);}
+
+  .content{flex:1; overflow-y:auto; padding:0 16px 16px;}
+  .content::-webkit-scrollbar{display:none;}
+
+  .filter{display:flex; gap:8px; margin:0 0 14px;}
+  .filter button{
+    padding:8px 16px; border-radius:20px; border:none; cursor:pointer;
+    font-size:14px; font-weight:600; background:#fff; color:#718096;
+    box-shadow:0 1px 4px rgba(0,0,0,.04);
+  }
+  .filter button.active{background:var(--green); color:#fff;}
+
+  .tabbar{
+    display:flex; border-top:1px solid var(--line);
+    background:rgba(255,255,255,.94); backdrop-filter:blur(10px);
+    flex-shrink:0; padding-bottom:10px;
+  }
+  .tab{
+    flex:1; display:flex; flex-direction:column; align-items:center;
+    padding:10px 0 2px; color:#A0AEC0; font-size:11px; cursor:pointer; gap:3px;
+  }
+  .tab.active{color:var(--green);}
+  .tab.active.tab-blue{color:var(--blue);}
+  .tab svg{width:22px; height:22px;}
+
+  /* ===== 收纳新结构 ===== */
+  .search-box{
+    background:#fff; border-radius:14px; padding:11px 14px; margin-bottom:12px;
+    display:flex; align-items:center; gap:8px; box-shadow:0 1px 4px rgba(0,0,0,.04);
+  }
+  .search-box input{
+    flex:1; border:none; outline:none; font-size:15px; background:transparent;
+    color:var(--text); font-family:inherit;
+  }
+  .search-box input::placeholder{color:#CBD5E0;}
+  .search-box svg{width:18px; height:18px; color:#A0AEC0; flex-shrink:0;}
+
+  .room-chips{
+    display:flex; gap:8px; overflow-x:auto; padding-bottom:10px; margin-bottom:2px;
+  }
+  .room-chips::-webkit-scrollbar{display:none;}
+  .room-chip{
+    padding:6px 13px; border-radius:16px; border:none; background:#fff;
+    color:#718096; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;
+    box-shadow:0 1px 3px rgba(0,0,0,.04); flex-shrink:0;
+  }
+  .room-chip.active{background:var(--blue); color:#fff;}
+
+  .room-head{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin:18px 2px 8px;
+  }
+  .room-head .name{font-size:15px; font-weight:700; color:#2D3748;}
+  .room-head .count{font-size:12px; color:#A0AEC0;}
+
+  .spot-card{
+    background:#fff; border-radius:16px; margin-bottom:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,.04); overflow:hidden;
+  }
+  .spot-head{
+    padding:13px 15px 11px;
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    border-bottom:1px solid #F1F3F5;
+  }
+  .spot-path{
+    display:flex; align-items:flex-start; gap:6px;
+    font-size:14px; font-weight:600; color:var(--blue); line-height:1.4;
+  }
+  .spot-path .pin{font-size:13px; flex-shrink:0; margin-top:1px;}
+  .spot-count{
+    font-size:12px; color:#718096; background:#F1F5F9;
+    padding:2px 8px; border-radius:10px; white-space:nowrap; flex-shrink:0;
+  }
+
+  .spot-items{padding:0 15px;}
+  .spot-item{
+    display:flex; justify-content:space-between; align-items:flex-start; gap:8px;
+    padding:12px 0; border-bottom:1px solid #F1F3F5; cursor:pointer;
+  }
+  .spot-item:last-child{border-bottom:none;}
+  .spot-item:active{opacity:.72;}
+  .item-left{flex:1; min-width:0;}
+  .item-name{
+    font-size:15px; font-weight:600; color:#1A202C; line-height:1.45;
+    display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+  }
+  .item-src{
+    font-size:10px; font-weight:700; color:var(--blue);
+    background:var(--blue-light); padding:1px 6px; border-radius:6px;
+    line-height:1.5;
+  }
+  .item-note{
+    font-size:12px; color:#718096; margin-top:4px; line-height:1.45;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .item-arrow{color:#CBD5E0; font-size:18px; line-height:1.3; flex-shrink:0;}
+
+  .spot-foot{
+    padding:10px 15px; background:#FAFBFD; border-top:1px solid #F1F3F5;
+    font-size:12px; color:#A0AEC0; display:flex; justify-content:space-between; gap:8px;
+  }
+
+  .empty{
+    text-align:center; color:#A0AEC0; padding:50px 20px; font-size:15px; line-height:1.6;
+  }
+  .empty button{margin-top:14px;}
+
+  .btn-mini{
+    background:var(--blue); color:#fff; border:none; padding:8px 16px;
+    border-radius:20px; font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .btn-mini.green{background:var(--green);}
+
+  /* ===== 详情 / 表单 / 我的 ===== */
+  .detail-head{
+    display:flex; align-items:center; gap:8px; padding:6px 16px 10px; flex-shrink:0;
+  }
+  .back{
+    width:36px; height:36px; border-radius:50%; border:none; background:transparent;
+    font-size:28px; line-height:1; color:var(--text); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; padding-bottom:4px;
+  }
+  .detail-title{font-size:17px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+
+  .tag{font-size:12px; font-weight:600; padding:3px 10px; border-radius:20px; white-space:nowrap;}
+  .tag-waiting{background:var(--orange-light); color:var(--orange);}
+  .tag-claimed{background:var(--blue-light); color:var(--blue);}
+  .tag-picked{background:var(--purple-light); color:var(--purple);}
+  .tag-stored{background:var(--green-light); color:var(--green);}
+
+  .storage-hero{
+    background:var(--blue); color:#fff; border-radius:22px; padding:22px 20px;
+    text-align:center; margin-bottom:12px;
+    box-shadow:0 8px 24px rgba(43,108,176,.22);
+  }
+  .storage-hero .label{font-size:12px; opacity:.8; letter-spacing:2px;}
+  .storage-hero .room{font-size:24px; font-weight:700; margin:8px 0 4px;}
+  .storage-hero .spot{font-size:16px; opacity:.95; line-height:1.45;}
+
+  .info-grid{
+    background:#fff; border-radius:16px; padding:12px 16px; margin-bottom:12px;
+    font-size:13px; color:#4A5568; line-height:1.9;
+    box-shadow:0 2px 8px rgba(0,0,0,.03);
+  }
+  .info-grid b{color:#2D3748; font-weight:600;}
+
+  .btn-primary{
+    width:100%; padding:15px; border-radius:16px; border:none;
+    background:var(--blue); color:#fff; font-size:16px; font-weight:600;
+    cursor:pointer; margin-bottom:10px; box-shadow:0 4px 12px rgba(43,108,176,.2);
+  }
+  .btn-primary.green{background:var(--green); box-shadow:0 4px 12px rgba(46,125,91,.2);}
+  .btn-ghost{
+    width:100%; padding:15px; border-radius:16px; border:1.5px solid var(--line);
+    background:#fff; color:#4A5568; font-size:16px; font-weight:600;
+    cursor:pointer; margin-bottom:10px;
+  }
+
+  .note-box{
+    background:#FFFBEB; border-radius:14px; padding:14px 16px;
+    font-size:14px; color:#92400E; margin-bottom:10px; line-height:1.5;
+  }
+  .note-box .note-label{
+    font-size:11px; font-weight:700; letter-spacing:1px;
+    opacity:.7; display:block; margin-bottom:3px;
+  }
+
+  .section-title{
+    font-size:12px; font-weight:700; color:#A0AEC0;
+    margin:22px 0 10px; letter-spacing:1px;
+  }
+  .mine-section{
+    background:#fff; border-radius:16px; margin-bottom:14px; overflow:hidden;
+    box-shadow:0 2px 8px rgba(0,0,0,.04);
+  }
+  .mine-row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px; border-bottom:1px solid var(--line);
+    font-size:15px; color:#2D3748;
+  }
+  .mine-row:last-child{border-bottom:none;}
+  .mine-row .right{font-size:14px; color:#A0AEC0;}
+
+  .timeline{position:relative; padding-left:4px;}
+  .ev{display:flex; gap:12px; padding-bottom:16px; position:relative;}
+  .ev::before{
+    content:''; position:absolute; left:5px; top:12px; bottom:0;
+    width:1.5px; background:var(--line);
+  }
+  .ev:last-child::before{display:none;}
+  .ev-dot{width:11px; height:11px; border-radius:50%; background:var(--blue); flex-shrink:0; margin-top:4px; z-index:1;}
+  .ev-body{flex:1;}
+  .ev-text{font-size:14px; color:#2D3748; line-height:1.45;}
+  .ev-time{font-size:12px; color:#A0AEC0; margin-top:2px;}
+
+  /* 快递卡片（简化） */
+  .card{
+    background:#fff; border-radius:16px; padding:15px 17px; margin-bottom:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,.04); cursor:pointer;
+  }
+  .card:active{transform:scale(.985);}
+  .card-top{display:flex; justify-content:space-between; align-items:center; gap:8px;}
+  .item-title{font-size:16px; font-weight:700; color:#2D3748;}
+  .code{
+    font-size:28px; font-weight:700; letter-spacing:1px;
+    font-family:"SF Mono",ui-monospace,Menlo,monospace; margin:9px 0 3px;
+  }
+  .meta{font-size:13px; color:var(--muted); line-height:1.55;}
+  .warn-note{
+    margin-top:9px; background:#FFFBEB; color:#92400E; border-radius:10px;
+    padding:8px 10px; font-size:13px; line-height:1.4;
+  }
+  .card-bottom{display:flex; justify-content:space-between; align-items:center; margin-top:11px;}
+  .who{font-size:13px; color:var(--blue); font-weight:500;}
+
+  /* 表单 */
+  .paste-card{
+    background:#fff; border-radius:16px; padding:15px; margin-bottom:14px;
+    box-shadow:0 2px 8px rgba(0,0,0,.04);
+  }
+  .paste-card label{font-size:13px; font-weight:600; color:var(--muted); display:block; margin-bottom:8px;}
+  .paste-card textarea{
+    width:100%; min-height:74px; border:1.5px solid var(--line); border-radius:12px;
+    padding:11px; font-size:14px; font-family:inherit; resize:none; outline:none;
+  }
+  .paste-card textarea:focus{border-color:var(--blue);}
+  .parse-btn{
+    margin-top:9px; width:100%; padding:11px; border-radius:12px; border:none;
+    background:var(--blue-light); color:var(--blue); font-size:14px; font-weight:700; cursor:pointer;
+  }
+  .parse-btn.secondary{background:#EDF2F7; color:#4A5568;}
+
+  .field{margin-bottom:15px;}
+  .field label{display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:7px;}
+  .field input{
+    width:100%; padding:13px 15px; border-radius:14px; border:1.5px solid var(--line);
+    background:#fff; font-size:15px; outline:none; font-family:inherit; color:var(--text);
+  }
+  .field input:focus{border-color:var(--blue);}
+  .field input::placeholder{color:#CBD5E0;}
+  .seg{display:flex; gap:8px; flex-wrap:wrap;}
+  .seg button{
+    flex:1; min-width:64px; padding:10px 0; border-radius:12px; border:1.5px solid var(--line);
+    background:#fff; font-size:14px; font-weight:600; cursor:pointer; color:#4A5568;
+  }
+  .seg button.active{background:var(--blue); color:#fff; border-color:var(--blue);}
+
+  /* Sheet */
+  #sheet-root{position:absolute; inset:0; z-index:10; pointer-events:none;}
+  #sheet-root > *{pointer-events:auto;}
+  .sheet-mask{position:absolute; inset:0; background:rgba(0,0,0,.4); animation:fadeIn .2s;}
+  .sheet{
+    position:absolute; left:0; right:0; bottom:0; background:#fff;
+    border-radius:24px 24px 0 0; padding:22px 20px 34px;
+    animation:slideUp .25s ease-out;
+  }
+  .sheet-title{font-size:17px; font-weight:700; margin-bottom:14px;}
+  .sheet-label{font-size:12px; font-weight:700; color:var(--muted); margin:12px 0 8px; letter-spacing:1px;}
+  .sheet-options{display:grid; grid-template-columns:repeat(3,1fr); gap:9px;}
+  .sheet-options button{
+    padding:13px 0; border-radius:13px; border:1.5px solid var(--line);
+    background:#fff; font-size:14px; font-weight:500; cursor:pointer; color:#2D3748;
+  }
+  .sheet-options button.selected{background:var(--blue-light); border-color:var(--blue); color:var(--blue); font-weight:700;}
+  .sheet-input{
+    width:100%; padding:13px; border-radius:13px; border:1.5px solid var(--line);
+    font-size:15px; margin-bottom:12px; outline:none; font-family:inherit;
+  }
+  .sheet-input:focus{border-color:var(--blue);}
+  @keyframes slideUp{from{transform:translateY(100%);} to{transform:translateY(0);}}
+  @keyframes fadeIn{from{opacity:0;} to{opacity:1;}}
+
+  .toast{
+    position:absolute; bottom:110px; left:50%; transform:translateX(-50%);
+    background:rgba(26,32,44,.92); color:#fff; padding:10px 20px;
+    border-radius:20px; font-size:14px; z-index:100; animation:fadeIn .2s;
+    white-space:nowrap; max-width:85%; overflow:hidden; text-overflow:ellipsis;
+  }
+
+  @media (max-width:480px){
+    body{background:var(--bg); align-items:stretch;}
+    .phone{width:100vw; height:100vh; max-height:100vh; border-radius:0; box-shadow:none;}
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="sb-dots"><i></i><i></i><i></i></div>
+  </div>
+  <div id="app"></div>
+  <div id="sheet-root"></div>
+</div>
+
+<script>
+const TABS = [
+  { key: 'express', label: '快递' },
+  { key: 'storage', label: '收纳' },
+  { key: 'mine',    label: '我的' }
+];
+
+/* ============ 快递数据 ============ */
+let seq = 30;
+let packages = [
+  {
+    id: 21, title: '古法红糖', recipient: '家',
+    code: 'H-3-19004', tail: '',
+    station: '兔喜快递超市代收点（港汇中心商业街菜鸟驿站-101）',
+    courier: '中通快递', trackingNo: '79170109462716',
+    deliveredAt: '今天 14:18 送达', deadline: '驿站营业时尽快取',
+    area: '港汇中心', status: 'waiting',
+    note: '上午没拿到，门没开；和极兔那个都没拿',
+    claimedBy: null, pickedBy: null, location: null,
+    events: [
+      { t: '昨天 上午', text: '妈妈：红糖到了。去拿一下哦' },
+      { t: '昨天 16:18', text: '妈妈：两个都没拿哦。红糖上午没拿到，门没开' }
+    ]
+  },
+  {
+    id: 22, title: '极兔速递包裹', recipient: '家',
+    code: '16-5-0578', tail: '4974',
+    station: '港汇极兔专营形象店',
+    courier: '极兔速递', trackingNo: '',
+    deliveredAt: '昨天 到店', deadline: '尽快取',
+    area: '港汇中心', status: 'waiting',
+    note: '两个都没拿哦，和红糖一起还没取',
+    claimedBy: null, pickedBy: null, location: null,
+    events: [
+      { t: '昨天 16:16', text: '妈妈转发：【极兔速递】凭16-5-0578到港汇极兔专营形象店取尾号4974包裹' }
+    ]
+  }
+];
+
+/* ============ 收纳数据 ============ */
+let storageSeq = 100;
+let storageItems = [
+  {
+    id: 101, name: '护照（2本）',
+    room: '书房', spot: '书柜第二层 · 蓝色文件袋',
+    note: '全家护照都在这个袋子里，办证/出国拿',
+    recordedBy: '妈', updatedAt: '3天前',
+    events: [{ t: '3天前', text: '妈妈 记下了位置：书房 书柜第二层 蓝色文件袋' }]
+  },
+  {
+    id: 102, name: '户口本 / 房产证',
+    room: '书房', spot: '书柜第二层 · 蓝色文件袋',
+    note: '和护照放一起，别和旧文件混',
+    recordedBy: '妈', updatedAt: '3天前',
+    events: [{ t: '3天前', text: '妈妈 记下了位置：书房 书柜第二层 蓝色文件袋' }]
+  },
+  {
+    id: 103, name: '备用钥匙',
+    room: '玄关', spot: '鞋柜顶抽屉',
+    note: '家门钥匙 + 电瓶车备用钥匙',
+    recordedBy: '爸', updatedAt: '昨天',
+    events: [{ t: '昨天', text: '爸爸 记下了位置：玄关 鞋柜顶抽屉' }]
+  },
+  {
+    id: 104, name: '常用药（降压药/创可贴）',
+    room: '客厅', spot: '电视柜左抽屉',
+    note: '降压药在左边，创可贴放小盒里',
+    recordedBy: '妈', updatedAt: '2天前',
+    events: [{ t: '2天前', text: '妈妈 记下了位置：客厅 电视柜左抽屉' }]
+  },
+  {
+    id: 105, name: '充电器与数据线',
+    room: '客厅', spot: '电视柜右抽屉',
+    note: 'Type-C 两根，苹果线一根',
+    recordedBy: '我', updatedAt: '昨天',
+    events: [{ t: '昨天', text: '我 记下了位置：客厅 电视柜右抽屉' }]
+  },
+  {
+    id: 106, name: '针线盒 / 剪刀',
+    room: '阳台', spot: '储物柜第一层',
+    note: '红色收纳盒里',
+    recordedBy: '妈', updatedAt: '1周前',
+    events: [{ t: '1周前', text: '妈妈 记下了位置：阳台 储物柜第一层' }]
+  }
+];
+
+const homeConfig = {
+  members: ['我', '爸', '妈（王光霞）'],
+  locations: ['鞋柜', '玄关', '客厅', '厨房', '冰箱', '阳台'],
+  rooms: ['玄关', '客厅', '厨房', '书房', '鞋柜', '冰箱', '阳台'],
+  remindDeadline: true,
+  remindLocation: true
+};
+
+const state = {
+  view: 'home',
+  tab: 'storage',      // 默认打开收纳，直接看新卡片
+  filter: 'waiting',
+  currentId: null,
+  storageRoomFilter: '全部',
+  storageQuery: '',
+  currentStorageId: null
+};
+
+let draft = {};
+let storageDraft = {};
+let sheetFor = null;
+let moveSheetFor = null;
+let storageNoteFor = null;
+let noteSheetFor = null;
+let moveDraft = { room: '', spot: '' };
+
+/* ============ 工具 ============ */
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(msg) {
+  const old = document.querySelector('.toast');
+  if (old) old.remove();
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.querySelector('.phone').appendChild(t);
+  setTimeout(() => t.remove(), 1800);
+}
+function statusInfo(s) {
+  const map = {
+    waiting: { label: '待取', cls: 'waiting' },
+    claimed: { label: '已认领', cls: 'claimed' },
+    picked: { label: '已取·待放', cls: 'picked' },
+    stored: { label: '已存放', cls: 'stored' },
+    archived: { label: '已完成', cls: 'archived' }
+  };
+  return map[s] || map.waiting;
+}
+function countWaiting() { return packages.filter(p => p.status !== 'archived').length; }
+function countDone() { return packages.filter(p => p.status === 'archived').length; }
+function countStorage() { return storageItems.length; }
+function countStorageRooms() { return new Set(storageItems.map(x => x.room)).size; }
+
+/* ============ 渲染 ============ */
+function render() {
+  const app = document.getElementById('app');
+  if (state.view === 'home') app.innerHTML = homeHTML();
+  else if (state.view === 'detail') app.innerHTML = detailHTML();
+  else if (state.view === 'add') app.innerHTML = addHTML();
+  else if (state.view === 'storageDetail') app.innerHTML = storageDetailHTML();
+  else if (state.view === 'storageAdd') app.innerHTML = storageAddHTML();
+}
+
+function tabbarHTML() {
+  return `
+  <div class="tabbar">
+    ${TABS.map(t => `
+      <div class="tab ${state.tab === t.key ? 'active' : ''} ${t.key === 'storage' ? 'tab-blue' : ''}"
+           onclick="setBottomTab('${t.key}')">
+        ${tabIcon(t.key)}
+        <div>${t.label}</div>
+      </div>`).join('')}
+  </div>`;
+}
+function tabIcon(key) {
+  if (key === 'express') return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`;
+  if (key === 'storage') return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>`;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+}
+
+function homeHTML() {
+  if (state.tab === 'storage') return storageHTML();
+  if (state.tab === 'mine') return mineHTML();
+  return expressHTML();
+}
+
+/* ============ 快递页 ============ */
+function cardHTML(p) {
+  const si = statusInfo(p.status);
+  let bottom = '';
+  if (p.status === 'claimed') bottom = `<div class="card-bottom"><span class="who">${esc(p.claimedBy)} 顺路去取</span></div>`;
+  else if (p.status === 'picked') bottom = `<div class="card-bottom"><span class="who">${esc(p.pickedBy)} 已取，待放</span></div>`;
+  else if (p.status === 'stored') bottom = `<div class="card-bottom"><span class="who">放在 ${esc(p.location)} · 已同步收纳</span></div>`;
+  else if (p.status === 'waiting') bottom = `<div class="card-bottom"><span class="who">还没人认领</span><button class="btn-mini green" onclick="event.stopPropagation();claim(${p.id})">我顺路</button></div>`;
+
+  return `
+  <div class="card" onclick="openDetail(${p.id})">
+    <div class="card-top">
+      <span class="item-title">${esc(p.title)}</span>
+      <span class="tag tag-${si.cls}">${si.label}</span>
+    </div>
+    <div class="code">${esc(p.code)}</div>
+    ${p.tail ? `<div class="meta">尾号 ${esc(p.tail)}</div>` : ''}
+    <div class="meta">${esc(p.station)}<br>${esc(p.courier)}${p.trackingNo ? ' · ' + esc(p.trackingNo) : ''}<br>${esc(p.deliveredAt)}</div>
+    ${p.note ? `<div class="warn-note">备注：${esc(p.note)}</div>` : ''}
+    ${bottom}
+  </div>`;
+}
+
+function expressHTML() {
+  const list = packages.filter(p =>
+    state.filter === 'waiting' ? p.status !== 'archived' : p.status === 'archived'
+  );
+  const cards = list.length
+    ? list.map(cardHTML).join('')
+    : `<div class="empty">${state.filter === 'waiting' ? '暂时没有待取的快递' : '还没有已完成的记录'}</div>`;
+
+  return `
+  <div class="page">
+    <div class="header">
+      <div>
+        <div class="title">家庭快递</div>
+        <div class="subtitle">${countWaiting()} 件待取 · 咱们仨共享</div>
+      </div>
+      <button class="add-btn green" onclick="openAdd()">＋</button>
+    </div>
+    <div class="content">
+      <div class="filter">
+        <button class="${state.filter === 'waiting' ? 'active' : ''}" onclick="setFilter('waiting')">待取 ${countWaiting()}</button>
+        <button class="${state.filter === 'done' ? 'active' : ''}" onclick="setFilter('done')">已完成 ${countDone()}</button>
+      </div>
+      ${cards}
+    </div>
+    ${tabbarHTML()}
+  </div>`;
+}
+
+/* ============ 收纳页（新卡片结构） ============ */
+function filteredStorageItems() {
+  const q = state.storageQuery.trim().toLowerCase();
+  return storageItems.filter(it => {
+    if (state.storageRoomFilter !== '全部' && it.room !== state.storageRoomFilter) return false;
+    if (!q) return true;
+    return (
+      it.name.toLowerCase().includes(q) ||
+      it.room.toLowerCase().includes(q) ||
+      it.spot.toLowerCase().includes(q) ||
+      (it.note || '').toLowerCase().includes(q)
+    );
+  });
+}
+
+function storageResultsHTML() {
+  const list = filteredStorageItems();
+  const q = state.storageQuery.trim();
+
+  if (!list.length) {
+    return `<div class="empty">
+      ${q ? `没搜到「${esc(q)}」` : '这个区域还没有记录'}<br>
+      <button class="btn-mini" onclick="openStorageAdd()">记一个放哪了</button>
+    </div>`;
+  }
+
+  // room -> spot -> items
+  const roomOrder = ['玄关', '客厅', '厨房', '书房', '鞋柜', '冰箱', '阳台'];
+  const roomMap = {};
+  list.forEach(it => {
+    if (!roomMap[it.room]) roomMap[it.room] = {};
+    if (!roomMap[it.room][it.spot]) roomMap[it.room][it.spot] = [];
+    roomMap[it.room][it.spot].push(it);
+  });
+
+  const rooms = Object.keys(roomMap).sort((a, b) => {
+    const ia = roomOrder.indexOf(a), ib = roomOrder.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+
+  return rooms.map(room => {
+    const spots = roomMap[room];
+    const totalItems = Object.values(spots).reduce((n, arr) => n + arr.length, 0);
+    const totalSpots = Object.keys(spots).length;
+
+    const spotCards = Object.keys(spots).map(spot => {
+      const items = spots[spot];
+      // 全量同格数量（搜索时提示用）
+      const fullGroup = storageItems.filter(x => x.room === room && x.spot === spot);
+      const countText = items.length < fullGroup.length
+        ? `匹配 ${items.length} / 共 ${fullGroup.length} 件`
+        : `${items.length} 件`;
+
+      // 最近更新
+      const latest = items.slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0];
+
+      const itemRows = items.map(it => `
+        <div class="spot-item" onclick="openStorageDetail(${it.id})">
+          <div class="item-left">
+            <div class="item-name">
+              ${esc(it.name)}
+              ${it.isFromExpress ? `<span class="item-src">快递取回</span>` : ''}
+            </div>
+            ${it.note ? `<div class="item-note">${esc(it.note)}</div>` : ''}
+          </div>
+          <div class="item-arrow">›</div>
+        </div>
+      `).join('');
+
+      return `
+      <div class="spot-card">
+        <div class="spot-head">
+          <div class="spot-path">
+            <span class="pin">📍</span>
+            <span>${esc(spot)}</span>
+          </div>
+          <span class="spot-count">${countText}</span>
+        </div>
+        <div class="spot-items">${itemRows}</div>
+        ${latest ? `<div class="spot-foot">
+          <span>最近：${esc(latest.recordedBy)} 记于 ${esc(latest.updatedAt)}</span>
+          <span>点物品看详情</span>
+        </div>` : ''}
+      </div>`;
+    }).join('');
+
+    return `
+      <div class="room-head">
+        <span class="name">${esc(room)}</span>
+        <span class="count">${totalSpots} 个格子 · ${totalItems} 件</span>
+      </div>
+      ${spotCards}`;
+  }).join('');
+}
+
+function storageHTML() {
+  const rooms = ['全部', ...homeConfig.rooms];
+  const chips = rooms.map(r => `
+    <button class="room-chip ${state.storageRoomFilter === r ? 'active' : ''}"
+            onclick="setStorageRoom('${r}')">${esc(r)}</button>
+  `).join('');
+
+  return `
+  <div class="page">
+    <div class="header">
+      <div>
+        <div class="title">家里东西在哪</div>
+        <div class="subtitle">已记 ${countStorage()} 件 · ${countStorageRooms()} 个区域 · 全家可搜</div>
+      </div>
+      <button class="add-btn" onclick="openStorageAdd()">＋</button>
+    </div>
+    <div class="content">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="storage-search" value="${esc(state.storageQuery)}"
+               placeholder="搜一下：护照、红糖、备用钥匙..."
+               oninput="onStorageSearch(this.value)">
+      </div>
+      <div class="room-chips">${chips}</div>
+      <div id="storage-results">${storageResultsHTML()}</div>
+    </div>
+    ${tabbarHTML()}
+  </div>`;
+}
+
+function onStorageSearch(v) {
+  state.storageQuery = v;
+  const box = document.getElementById('storage-results');
+  if (box) box.innerHTML = storageResultsHTML();
+}
+function setStorageRoom(room) {
+  state.storageRoomFilter = room;
+  render();
+}
+
+/* ============ 收纳详情 ============ */
+function storageDetailHTML() {
+  const it = storageItems.find(x => x.id === state.currentStorageId);
+  if (!it) return homeHTML();
+  const siblings = storageItems.filter(
+    x => x.id !== it.id && x.room === it.room && x.spot === it.spot
+  );
+
+  return `
+  <div class="page">
+    <div class="detail-head">
+      <button class="back" onclick="goHome()">‹</button>
+      <div class="detail-title">${esc(it.name)}</div>
+      <span class="tag tag-stored" style="margin-left:auto">${esc(it.room)}</span>
+    </div>
+    <div class="content">
+      <div class="storage-hero">
+        <div class="label">在 这 里</div>
+        <div class="room">${esc(it.room)}</div>
+        <div class="spot">${esc(it.spot)}</div>
+      </div>
+
+      <div class="info-grid">
+        <div><b>记录人：</b>${esc(it.recordedBy)}</div>
+        <div><b>更新时间：</b>${esc(it.updatedAt)}</div>
+        ${it.isFromExpress ? `<div><b>来源：</b>快递取回后同步记入</div>` : ''}
+      </div>
+
+      <button class="btn-primary" onclick="openMoveSheet(${it.id})">挪个地方</button>
+      <button class="btn-ghost" onclick="openStorageNoteSheet(${it.id})">补充一句备注</button>
+
+      ${it.note ? `<div class="note-box"><span class="note-label">备 注</span>${esc(it.note)}</div>` : ''}
+
+      ${siblings.length ? `
+        <div class="section-title">同 一 格 还 有</div>
+        <div class="mine-section">
+          ${siblings.map(s => `
+            <div class="mine-row" onclick="openStorageDetail(${s.id})" style="cursor:pointer">
+              <span>${esc(s.name)}</span>
+              <span class="right">${esc(s.recordedBy)} 记的 ›</span>
+            </div>`).join('')}
+        </div>
+      ` : ''}
+
+      <div class="section-title">动 态</div>
+      <div class="timeline">
+        ${it.events.slice().reverse().map(e => `
+          <div class="ev">
+            <div class="ev-dot"></div>
+            <div class="ev-body">
+              <div class="ev-text">${esc(e.text)}</div>
+              <div class="ev-time">${esc(e.t)}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div style="height:24px"></div>
+    </div>
+  </div>`;
+}
+
+/* ============ 收纳录入 ============ */
+function storageAddHTML() {
+  return `
+  <div class="page">
+    <div class="detail-head">
+      <button class="back" onclick="goHome()">‹</button>
+      <div class="detail-title">记个东西放哪了</div>
+    </div>
+    <div class="content">
+      <div class="paste-card">
+        <label>直接说一句 / 粘贴文字（比如：血压计在客厅电视柜左抽屉）</label>
+        <textarea id="storage-paste" placeholder="比如：血压计在客厅电视柜左抽屉">${esc(storageDraft.rawText || '')}</textarea>
+        <button class="parse-btn" onclick="parseStorageRaw()">识别并填入下面</button>
+        <button class="parse-btn secondary" onclick="mockStorageCapture()">填示例：血压计在客厅电视柜左抽屉</button>
+      </div>
+
+      <div class="field">
+        <label>东西叫什么</label>
+        <input id="s-name" value="${esc(storageDraft.name || '')}"
+               placeholder="比如 户口本 / 血压计 / 备用电池"
+               oninput="storageDraft.name=this.value">
+      </div>
+
+      <div class="field">
+        <label>放在哪个区域</label>
+        <div class="seg">
+          ${homeConfig.rooms.map(r => `
+            <button class="${storageDraft.room === r ? 'active' : ''}"
+                    onclick="setStorageDraftRoom('${r}')">${esc(r)}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="field">
+        <label>具体位置 / 抽屉 / 盒子</label>
+        <input id="s-spot" value="${esc(storageDraft.spot || '')}"
+               placeholder="比如 书柜第二层 · 蓝色文件袋"
+               oninput="storageDraft.spot=this.value">
+      </div>
+
+      <div class="field">
+        <label>备注（可选）</label>
+        <input id="s-note" value="${esc(storageDraft.note || '')}"
+               placeholder="比如 和护照放一起"
+               oninput="storageDraft.note=this.value">
+      </div>
+
+      <button class="btn-primary" onclick="saveStorageDraft()">记下来，全家都能搜到</button>
+      <div style="height:16px"></div>
+    </div>
+  </div>`;
+}
+
+/* ============ 我的 ============ */
+function mineHTML() {
+  return `
+  <div class="page">
+    <div class="header">
+      <div>
+        <div class="title">我的</div>
+        <div class="subtitle">咱们仨(3) · 家庭共享记忆</div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="mine-section">
+        <div class="mine-row"><span>家庭成员</span><span class="right">我 · 爸 · 妈</span></div>
+        <div class="mine-row"><span>待取快递</span><span class="right">${countWaiting()} 件</span></div>
+        <div class="mine-row"><span>收纳已记录</span><span class="right">${countStorage()} 件 · ${countStorageRooms()} 个区域</span></div>
+        <div class="mine-row"><span>常用存放位置</span><span class="right">${homeConfig.locations.join(' / ')}</span></div>
+      </div>
+      <div class="section-title">已 启 用 模 块</div>
+      <div class="mine-section">
+        <div class="mine-row"><span>快递协作</span><span class="right">已启用</span></div>
+        <div class="mine-row"><span>家庭收纳</span><span class="right">已启用</span></div>
+        <div class="mine-row"><span>后续扩展</span><span class="right">医药 · 长期位置记忆</span></div>
+      </div>
+      <div style="height:20px"></div>
+    </div>
+    ${tabbarHTML()}
+  </div>`;
+}
+
+/* ============ 快递详情 / 录入 / 动作（简化保留） ============ */
+function actionsHTML(p) {
+  switch (p.status) {
+    case 'waiting':
+      return `<button class="btn-primary green" onclick="claim(${p.id})">我顺路，认领</button>
+              <button class="btn-ghost" onclick="pickup(${p.id})">我已经取了</button>`;
+    case 'claimed':
+      return `<button class="btn-primary green" onclick="pickup(${p.id})">我已取件</button>`;
+    case 'picked':
+      return `<button class="btn-primary green" onclick="openSheet(${p.id})">放好了，选位置</button>`;
+    case 'stored':
+      return `<button class="btn-primary green" onclick="archive(${p.id})">完成，归档</button>`;
+    case 'archived':
+      return `<div class="empty" style="padding:14px">这个包裹已经归档</div>`;
+  }
+}
+function detailHTML() {
+  const p = packages.find(x => x.id === state.currentId);
+  if (!p) return homeHTML();
+  const si = statusInfo(p.status);
+  return `
+  <div class="page">
+    <div class="detail-head">
+      <button class="back" onclick="goHome()">‹</button>
+      <div class="detail-title">${esc(p.title)}</div>
+      <span class="tag tag-${si.cls}" style="margin-left:auto">${si.label}</span>
+    </div>
+    <div class="content">
+      <div class="storage-hero" style="background:var(--green);box-shadow:0 8px 24px rgba(46,125,91,.22)">
+        <div class="label">取 件 码</div>
+        <div class="room" style="font-family:ui-monospace,monospace;letter-spacing:1px">${esc(p.code)}</div>
+        <div class="spot">${esc(p.station)}</div>
+      </div>
+      <div class="info-grid">
+        ${p.courier ? `<div><b>快递：</b>${esc(p.courier)}</div>` : ''}
+        ${p.trackingNo ? `<div><b>单号：</b>${esc(p.trackingNo)}</div>` : ''}
+        <div><b>送达：</b>${esc(p.deliveredAt)}</div>
+        <div><b>区域：</b>${esc(p.area)}</div>
+      </div>
+      ${actionsHTML(p)}
+      ${p.note ? `<div class="note-box"><span class="note-label">备 注 / 异 常</span>${esc(p.note)}</div>` : ''}
+      <div class="section-title">动 态</div>
+      <div class="timeline">
+        ${p.events.slice().reverse().map(e => `
+          <div class="ev"><div class="ev-dot" style="background:var(--green)"></div>
+          <div class="ev-body"><div class="ev-text">${esc(e.text)}</div><div class="ev-time">${esc(e.t)}</div></div></div>
+        `).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+function addHTML() {
+  return `
+  <div class="page">
+    <div class="detail-head">
+      <button class="back" onclick="goHome()">‹</button>
+      <div class="detail-title">记一个快递</div>
+    </div>
+    <div class="content">
+      <div class="paste-card">
+        <label>粘贴群聊 / 短信 / 订单截图文字</label>
+        <textarea id="paste-area" placeholder="【极兔速递】凭16-5-0578到港汇极兔专营形象店取尾号4974包裹">${esc(draft.rawText || '')}</textarea>
+        <button class="parse-btn" onclick="parseRawText()">识别并填入下面</button>
+      </div>
+      <div class="field"><label>名称</label><input value="${esc(draft.title||'')}" oninput="draft.title=this.value" placeholder="比如 古法红糖"></div>
+      <div class="field"><label>取件码</label><input value="${esc(draft.code||'')}" oninput="draft.code=this.value" placeholder="比如 H-3-19004"></div>
+      <div class="field"><label>驿站 / 代收点</label><input value="${esc(draft.station||'')}" oninput="draft.station=this.value"></div>
+      <div class="field"><label>备注</label><input value="${esc(draft.note||'')}" oninput="draft.note=this.value"></div>
+      <button class="btn-primary green" onclick="saveDraft()">记下来，全家可见</button>
+    </div>
+  </div>`;
+}
+
+/* ============ 交互 ============ */
+function setBottomTab(t) { state.tab = t; state.view = 'home'; render(); }
+function setFilter(f) { state.filter = f; render(); }
+function openDetail(id) { state.currentId = id; state.view = 'detail'; render(); }
+function openStorageDetail(id) { state.currentStorageId = id; state.view = 'storageDetail'; render(); }
+function goHome() { state.view = 'home'; render(); }
+
+function openAdd() {
+  draft = { title:'', code:'', station:'', note:'', rawText:'' };
+  state.view = 'add'; render();
+}
+function parseRawText() {
+  const t = (document.getElementById('paste-area')?.value || '').trim();
+  draft.rawText = t;
+  if (!t) return;
+  const code = t.match(/凭\s*([A-Za-z0-9-]+)/) || t.match(/取件码\s*([A-Za-z0-9-]+)/);
+  const station = t.match(/到(.+?)取/) || t.match(/(兔喜[^\s]+)/);
+  draft.code = code ? code[1] : draft.code;
+  draft.station = station ? station[1] : draft.station;
+  draft.title = /红糖/.test(t) ? '古法红糖' : '快递包裹';
+  render();
+}
+function saveDraft() {
+  if (!draft.title && !draft.code) { toast('至少填名称或取件码'); return; }
+  seq++;
+  packages.unshift({
+    id: seq, title: draft.title || '快递包裹', recipient: '家',
+    code: draft.code || '待补', station: draft.station || '待补位置',
+    courier: '', trackingNo: '', deliveredAt: '刚刚', deadline: '尽快取',
+    area: '', status: 'waiting', note: draft.note || null,
+    claimedBy: null, pickedBy: null, location: null,
+    events: [{ t: '刚刚', text: '记下来了：' + (draft.title || '快递包裹') }]
+  });
+  state.view = 'home'; state.tab = 'express'; render();
+  toast('已记下');
+}
+function claim(id) {
+  const p = packages.find(x => x.id === id);
+  if (!p || p.status !== 'waiting') return;
+  p.status = 'claimed'; p.claimedBy = '我';
+  p.events.push({ t: '刚刚', text: '我 认领了，顺路去取' });
+  render();
+}
+function pickup(id) {
+  const p = packages.find(x => x.id === id);
+  if (!p || ['picked','stored','archived'].includes(p.status)) return;
+  if (p.status === 'waiting') p.claimedBy = '我';
+  p.status = 'picked'; p.pickedBy = '我';
+  p.events.push({ t: '刚刚', text: '我 已取件，还没放好' });
+  render();
+}
+function openSheet(id) {
+  sheetFor = id;
+  document.getElementById('sheet-root').innerHTML = `
+    <div class="sheet-mask" onclick="closeSheet()"></div>
+    <div class="sheet">
+      <div class="sheet-title">放哪了？（选完同步记入收纳）</div>
+      <div class="sheet-options">
+        ${homeConfig.locations.map(l => `<button onclick="store('${l}')">${esc(l)}</button>`).join('')}
+      </div>
+    </div>`;
+}
+function store(loc) {
+  const p = packages.find(x => x.id === sheetFor);
+  if (!p) return closeSheet();
+  p.status = 'stored'; p.location = loc;
+  p.events.push({ t: '刚刚', text: `我 放到了 ${loc}（已同步收纳）` });
+
+  // 同步收纳：放在所选区域，spot 用"快递拆包暂放"
+  storageSeq++;
+  storageItems.unshift({
+    id: storageSeq, name: p.title, room: loc, spot: '快递拆包暂放',
+    note: p.note || '从驿站取回后放在这里',
+    recordedBy: '我', updatedAt: '刚刚',
+    fromParcelId: p.id, isFromExpress: true,
+    events: [{ t: '刚刚', text: `快递取回，从驿站放到 ${loc}，自动同步到收纳` }]
+  });
+  closeSheet(); render();
+  toast(`已放好，并记入收纳：${loc}`);
+}
+function archive(id) {
+  const p = packages.find(x => x.id === id);
+  if (!p) return;
+  p.status = 'archived';
+  p.events.push({ t: '刚刚', text: '已归档' });
+  state.view = 'home'; state.tab = 'express'; render();
+  toast('已归档');
+}
+
+/* 收纳录入 / 挪动 / 备注 */
+function openStorageAdd() {
+  storageDraft = { name:'', room:'书房', spot:'', note:'', rawText:'' };
+  state.view = 'storageAdd'; render();
+}
+function setStorageDraftRoom(r) { storageDraft.room = r; render(); }
+function parseStorageRaw() {
+  const text = (document.getElementById('storage-paste')?.value || '').trim();
+  storageDraft.rawText = text;
+  if (!text) return;
+  const m = text.match(/^(.+?)(?:放在|收在|在)(.+)$/);
+  if (m) {
+    storageDraft.name = m[1].replace(/[，。,.!！\s]/g, '');
+    const rest = m[2].trim();
+    const roomMatch = rest.match(/(玄关|客厅|厨房|书房|鞋柜|冰箱|阳台)/);
+    if (roomMatch) {
+      storageDraft.room = roomMatch[1];
+      storageDraft.spot = rest.replace(roomMatch[1], '').trim() || '主位置';
+    } else {
+      storageDraft.spot = rest;
+    }
+  } else {
+    storageDraft.name = text;
+  }
+  render();
+  toast('已识别');
+}
+function mockStorageCapture() {
+  storageDraft = { name:'血压计', room:'客厅', spot:'电视柜左抽屉', note:'和常用药放一起，袖带在旁边', rawText:'' };
+  render();
+}
+function saveStorageDraft() {
+  const name = (storageDraft.name || '').trim();
+  const spot = (storageDraft.spot || '').trim();
+  if (!name) return toast('先写东西叫什么');
+  if (!spot) return toast('再写具体放哪了');
+  storageSeq++;
+  storageItems.unshift({
+    id: storageSeq, name, room: storageDraft.room || '客厅', spot,
+    note: (storageDraft.note || '').trim() || null,
+    recordedBy: '我', updatedAt: '刚刚',
+    events: [{ t: '刚刚', text: `我 记下了位置：${storageDraft.room || '客厅'} ${spot}` }]
+  });
+  state.view = 'home'; state.tab = 'storage';
+  state.storageRoomFilter = '全部'; state.storageQuery = '';
+  render();
+  toast('记好了，全家都能搜到');
+}
+
+function openMoveSheet(id) {
+  moveSheetFor = id;
+  const it = storageItems.find(x => x.id === id);
+  if (!it) return;
+  moveDraft = { room: it.room, spot: it.spot };
+  document.getElementById('sheet-root').innerHTML = `
+    <div class="sheet-mask" onclick="closeSheet()"></div>
+    <div class="sheet">
+      <div class="sheet-title">把「${esc(it.name)}」挪到哪？</div>
+      <div class="sheet-label">区 域</div>
+      <div class="sheet-options">
+        ${homeConfig.rooms.map(r => `
+          <button class="${moveDraft.room === r ? 'selected' : ''}" onclick="setMoveRoom('${r}')">${esc(r)}</button>
+        `).join('')}
+      </div>
+      <div class="sheet-label">具 体 位 置</div>
+      <input class="sheet-input" id="move-spot-input" value="${esc(moveDraft.spot)}" placeholder="比如 书柜第二层 · 蓝色文件袋">
+      <button class="btn-primary" onclick="confirmMove()">确认挪位置</button>
+      <button class="btn-ghost" onclick="closeSheet()">取消</button>
+    </div>`;
+}
+function setMoveRoom(r) {
+  moveDraft.room = r;
+  document.querySelectorAll('.sheet-options button').forEach(btn => {
+    btn.classList.toggle('selected', btn.textContent.trim() === r);
+  });
+}
+function confirmMove() {
+  const it = storageItems.find(x => x.id === moveSheetFor);
+  if (!it) return closeSheet();
+  const input = document.getElementById('move-spot-input');
+  const newSpot = ((input && input.value) || '').trim() || '主位置';
+  const newRoom = moveDraft.room;
+  if (newRoom === it.room && newSpot === it.spot) { toast('位置没变'); return closeSheet(); }
+  const oldDesc = `${it.room} ${it.spot}`;
+  it.room = newRoom; it.spot = newSpot;
+  it.recordedBy = '我'; it.updatedAt = '刚刚';
+  it.events.push({ t: '刚刚', text: `我 把它从 ${oldDesc} 挪到了 ${newRoom} ${newSpot}` });
+  closeSheet(); render();
+  toast(`已挪到：${newRoom} ${newSpot}`);
+}
+function openStorageNoteSheet(id) {
+  storageNoteFor = id;
+  document.getElementById('sheet-root').innerHTML = `
+    <div class="sheet-mask" onclick="closeSheet()"></div>
+    <div class="sheet">
+      <div class="sheet-title">补充一句备注</div>
+      <input class="sheet-input" id="storage-note-input" placeholder="比如：用完记得放回原处">
+      <button class="btn-primary" onclick="saveStorageNote()">记到动态里</button>
+      <button class="btn-ghost" onclick="closeSheet()">取消</button>
+    </div>`;
+}
+function saveStorageNote() {
+  const text = (document.getElementById('storage-note-input')?.value || '').trim();
+  if (!text) return toast('写一句备注');
+  const it = storageItems.find(x => x.id === storageNoteFor);
+  if (it) {
+    it.note = text; it.recordedBy = '我'; it.updatedAt = '刚刚';
+    it.events.push({ t: '刚刚', text: `我 补充备注：${text}` });
+  }
+  closeSheet(); render();
+  toast('已补充');
+}
+function closeSheet() {
+  document.getElementById('sheet-root').innerHTML = '';
+  sheetFor = null; moveSheetFor = null; storageNoteFor = null; noteSheetFor = null;
+}
+
+render();
+</script>
+</body>
+</html>
